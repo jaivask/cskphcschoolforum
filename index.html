@@ -549,9 +549,6 @@
 
           <!-- Tab 3: Sign In -->
           <form id="signInForm" class="hidden space-y-3.5">
-            <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
-              Admin account: <strong class="text-slate-800">admin1</strong> • Password: <strong class="text-slate-800">admin123</strong>
-            </div>
             <div>
               <label for="loginUsernameInput" class="block text-xs font-semibold text-slate-700 mb-1">
                 Username
@@ -560,7 +557,7 @@
                 type="text"
                 id="loginUsernameInput"
                 required
-                placeholder="e.g., admin1"
+                placeholder="Enter your username"
                 class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-[#008f4c] focus:outline-none text-sm"
               />
             </div>
@@ -763,38 +760,41 @@
       let searchQuery = "";
       let sortBy = "latest";
       let activeThreadId = null;
+      let hasSeededInitialPosts = false;
 
       // =========================================================================
       // 3. DOM ELEMENT REFERENCES
       // =========================================================================
       const els = {
         homeBrandBtn: document.getElementById("homeBrandBtn"),
-        dbStatusBadge: document.getElementById("dbStatusBadge"),
+        schoolLogoImg: document.getElementById("schoolLogoImg"),
         searchInputDesktop: document.getElementById("searchInputDesktop"),
         searchInputMobile: document.getElementById("searchInputMobile"),
+        dbStatusBadge: document.getElementById("dbStatusBadge"),
+        openNewPostBtn: document.getElementById("openNewPostBtn"),
+        openProfileBtn: document.getElementById("openProfileBtn"),
+        headerAvatar: document.getElementById("headerAvatar"),
+        headerUserName: document.getElementById("headerUserName"),
+        headerUserRole: document.getElementById("headerUserRole"),
         categoryList: document.getElementById("categoryList"),
         totalThreadsCount: document.getElementById("totalThreadsCount"),
+        feedView: document.getElementById("feedView"),
         currentCategoryTitle: document.getElementById("currentCategoryTitle"),
-        currentCategoryDesc: document.getElementById("currentCategoryDesc"),
         adminOnlyBadge: document.getElementById("adminOnlyBadge"),
+        currentCategoryDesc: document.getElementById("currentCategoryDesc"),
         activeTagBar: document.getElementById("activeTagBar"),
         activeTagLabel: document.getElementById("activeTagLabel"),
         clearTagBtn: document.getElementById("clearTagBtn"),
         postsContainer: document.getElementById("postsContainer"),
-        feedView: document.getElementById("feedView"),
         threadDetailView: document.getElementById("threadDetailView"),
-        threadDetailContent: document.getElementById("threadDetailContent"),
         backToFeedBtn: document.getElementById("backToFeedBtn"),
+        threadDetailContent: document.getElementById("threadDetailContent"),
         replyForm: document.getElementById("replyForm"),
-        replyBodyInput: document.getElementById("replyBodyInput"),
         replyAuthorLabel: document.getElementById("replyAuthorLabel"),
-
-        // Post Modal
-        openNewPostBtn: document.getElementById("openNewPostBtn"),
+        replyBodyInput: document.getElementById("replyBodyInput"),
         postModal: document.getElementById("postModal"),
         postModalTitle: document.getElementById("postModalTitle"),
         closePostModalBtn: document.getElementById("closePostModalBtn"),
-        cancelPostModalBtn: document.getElementById("cancelPostModalBtn"),
         postForm: document.getElementById("postForm"),
         editingPostId: document.getElementById("editingPostId"),
         postCategorySelect: document.getElementById("postCategorySelect"),
@@ -802,15 +802,11 @@
         postTitleInput: document.getElementById("postTitleInput"),
         postBodyInput: document.getElementById("postBodyInput"),
         postTagsInput: document.getElementById("postTagsInput"),
+        cancelPostModalBtn: document.getElementById("cancelPostModalBtn"),
         submitPostBtn: document.getElementById("submitPostBtn"),
-
-        // Profile & Account Modal
-        openProfileBtn: document.getElementById("openProfileBtn"),
-        headerAvatar: document.getElementById("headerAvatar"),
-        headerUserName: document.getElementById("headerUserName"),
-        headerUserRole: document.getElementById("headerUserRole"),
         profileModal: document.getElementById("profileModal"),
         closeProfileModalBtn: document.getElementById("closeProfileModalBtn"),
+        accountStatusBanner: document.getElementById("accountStatusBanner"),
         profileForm: document.getElementById("profileForm"),
         profileNameInput: document.getElementById("profileNameInput"),
         profileRoleSelect: document.getElementById("profileRoleSelect"),
@@ -819,8 +815,7 @@
         logoFileInput: document.getElementById("logoFileInput"),
         logoUrlInput: document.getElementById("logoUrlInput"),
         applyLogoUrlBtn: document.getElementById("applyLogoUrlBtn"),
-        schoolLogoImg: document.getElementById("schoolLogoImg"),
-        accountStatusBanner: document.getElementById("accountStatusBanner"),
+        signOutAccountBtn: document.getElementById("signOutAccountBtn"),
         createAccountForm: document.getElementById("createAccountForm"),
         regNameInput: document.getElementById("regNameInput"),
         regPasswordInput: document.getElementById("regPasswordInput"),
@@ -829,461 +824,113 @@
         loginUsernameInput: document.getElementById("loginUsernameInput"),
         loginPasswordInput: document.getElementById("loginPasswordInput"),
         googleSignInBtn: document.getElementById("googleSignInBtn"),
-        signOutAccountBtn: document.getElementById("signOutAccountBtn"),
         toastContainer: document.getElementById("toastContainer")
       };
 
       // =========================================================================
-      // 4. PERMISSIONS & HELPERS
+      // 4. HELPER & UI UTILITIES
       // =========================================================================
-      function escapeHtml(str) {
-        return String(str ?? "")
+      function showToast(message, type = "info") {
+        if (!els.toastContainer) return;
+        const colors = {
+          success: "bg-emerald-700 text-white border-emerald-600",
+          error: "bg-rose-600 text-white border-rose-500",
+          info: "bg-slate-800 text-white border-slate-700"
+        };
+        const toast = document.createElement("div");
+        toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-xs font-medium transition-all duration-200 ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        els.toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.classList.add("opacity-0", "translate-y-1");
+          setTimeout(() => toast.remove(), 220);
+        }, 3200);
+      }
+
+      function escapeHTML(str = "") {
+        return String(str)
           .replace(/&/g, "&amp;")
           .replace(/</g, "&lt;")
           .replace(/>/g, "&gt;")
           .replace(/"/g, "&quot;")
-          .replace(/'/g, "&#039;");
+          .replace(/'/g, "&#39;");
       }
 
-      function timeAgo(timestamp) {
-        const diff = Math.max(1, Math.floor((Date.now() - (timestamp || Date.now())) / 1000));
+      function formatTimeAgo(ts) {
+        const diff = Math.max(1, Math.floor((Date.now() - (ts || Date.now())) / 1000));
         if (diff < 60) return `${diff}s ago`;
         if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
         if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
         return `${Math.floor(diff / 86400)}d ago`;
       }
 
-      function showToast(message, type = "info") {
-        const colors = {
-          success: "bg-emerald-900 text-white border-emerald-700",
-          error: "bg-rose-900 text-white border-rose-700",
-          info: "bg-slate-900 text-white border-slate-700"
-        };
-        const toast = document.createElement("div");
-        toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-lg transition-all duration-300 ${
-          colors[type] || colors.info
-        }`;
-        toast.textContent = message;
-        els.toastContainer.appendChild(toast);
-        setTimeout(() => {
-          toast.classList.add("opacity-0", "translate-y-2");
-          setTimeout(() => toast.remove(), 300);
-        }, 3200);
-      }
-
       function isAdminUser() {
         return currentUserProfile?.role === "admin";
       }
 
-      function canChangeSchoolLogo() {
+      function isAdmin1User() {
         return (
           isAdminUser() &&
-          (currentUserProfile?.uid === "admin-1" ||
-            (currentUserProfile?.displayName || "").trim().toLowerCase() === "admin1")
+          (currentUserProfile?.username?.toLowerCase() === "admin1" ||
+            currentUserProfile?.displayName?.toLowerCase() === "admin1")
         );
       }
 
-      function canManageAnnouncement(post) {
-        if (!post || post.category !== "Announcements") return true;
-        return isAdminUser();
-      }
-
-      function canEditOrDeletePost(post) {
-        if (!post) return false;
-        if (post.category === "Announcements") return isAdminUser();
-        return isAdminUser() || post.authorId === currentUserProfile.uid;
-      }
-
-      // Check whether current user is OP or Admin for deleting a post
       function canDeletePost(post) {
         if (!post) return false;
         return isAdminUser() || post.authorId === currentUserProfile.uid;
       }
 
-      function getRoleBadgeHtml(role) {
-        if (role === "admin") {
-          return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Admin</span>`;
-        }
-        if (role === "club_lead") {
-          return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-200">Club Lead</span>`;
-        }
-        return `<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600">Student</span>`;
+      function canEditPost(post) {
+        if (!post) return false;
+        if (post.category === "Announcements") return isAdminUser();
+        return isAdminUser() || post.authorId === currentUserProfile.uid;
       }
 
-      function getCategoryBadgeHtml(category) {
-        const styles = {
-          Announcements: "bg-amber-50 text-amber-800 border-amber-200",
-          "Homework Help": "bg-emerald-50 text-[#008f4c] border-emerald-200",
-          "Clubs & Events": "bg-indigo-50 text-indigo-700 border-indigo-200",
-          Gossip: "bg-pink-50 text-pink-700 border-pink-200"
+      function usernameToInternalEmail(username) {
+        const clean = username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "_");
+        return `${clean}@cskphc.local`;
+      }
+
+      function updateHeaderProfileUI() {
+        const name = currentUserProfile.displayName || "Guest Student";
+        const roleMap = {
+          student: "Student",
+          club_lead: "Club Lead",
+          admin: "Admin"
         };
-        return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
-          styles[category] || "bg-slate-100 text-slate-700 border-slate-200"
-        }">${escapeHtml(category)}</span>`;
+        if (els.headerAvatar) els.headerAvatar.textContent = name.charAt(0).toUpperCase();
+        if (els.headerUserName) els.headerUserName.textContent = name;
+        if (els.headerUserRole) els.headerUserRole.textContent = roleMap[currentUserProfile.role] || "Student";
+        if (els.replyAuthorLabel) els.replyAuthorLabel.textContent = name;
+
+        if (els.profileNameInput) els.profileNameInput.value = name;
+        if (els.profileRoleSelect) {
+          els.profileRoleSelect.value = currentUserProfile.role || "student";
+          els.profileRoleSelect.disabled = !isAdminUser();
+        }
+        if (els.roleLockHint) {
+          els.roleLockHint.classList.toggle("hidden", isAdminUser());
+        }
+        if (els.logoControlWrapper) {
+          els.logoControlWrapper.classList.toggle("hidden", !isAdmin1User());
+        }
+
+        const isSignedInAccount =
+          Boolean(currentUserProfile.username) || (currentUser && !currentUser.isAnonymous);
+        if (els.signOutAccountBtn) {
+          els.signOutAccountBtn.classList.toggle("hidden", !isSignedInAccount);
+        }
+        if (els.accountStatusBanner) {
+          els.accountStatusBanner.innerHTML = isSignedInAccount
+            ? `<span>Signed in as <strong>${escapeHTML(name)}</strong> (${escapeHTML(roleMap[currentUserProfile.role] || "Student")})</span>`
+            : `<span>Browsing as Guest • Create an account or sign in anytime.</span>`;
+        }
       }
 
       // =========================================================================
-      // 5. RENDERING: SIDEBAR, FEED & THREAD DETAIL
+      // 5. FIREBASE INIT & REAL-TIME LISTENERS
       // =========================================================================
-      function renderCategories() {
-        els.categoryList.innerHTML = CHANNELS.map((ch) => {
-          const isActive = selectedCategory === ch.id;
-          const count =
-            ch.id === "All"
-              ? posts.length
-              : posts.filter((p) => p.category === ch.id).length;
-          return `
-            <button
-              type="button"
-              data-category="${escapeHtml(ch.id)}"
-              class="category-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                isActive
-                  ? "bg-emerald-50 text-[#008f4c] border border-emerald-200"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-              }"
-            >
-              <span class="flex items-center gap-2.5">
-                <span>${ch.icon}</span>
-                <span>${escapeHtml(ch.label)}</span>
-              </span>
-              <span class="px-2 py-0.5 rounded-full text-[11px] ${
-                isActive ? "bg-[#008f4c] text-white" : "bg-slate-100 text-slate-500"
-              }">
-                ${count}
-              </span>
-            </button>
-          `;
-        }).join("");
-
-        document.querySelectorAll(".category-btn").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            selectedCategory = btn.dataset.category;
-            closeThreadDetail();
-            renderCategories();
-            renderPosts();
-          });
-        });
-
-        const currentChannel = CHANNELS.find((c) => c.id === selectedCategory) || CHANNELS[0];
-        els.currentCategoryTitle.textContent = currentChannel.label;
-        els.currentCategoryDesc.textContent = currentChannel.desc;
-        els.adminOnlyBadge.classList.toggle("hidden", selectedCategory !== "Announcements");
-        els.totalThreadsCount.textContent = posts.length;
-      }
-
-      function getFilteredAndSortedPosts() {
-        return posts
-          .filter((post) => {
-            if (selectedCategory !== "All" && post.category !== selectedCategory) return false;
-            if (selectedTag && !(post.tags || []).includes(selectedTag)) return false;
-            if (searchQuery.trim()) {
-              const q = searchQuery.toLowerCase();
-              const inTitle = (post.title || "").toLowerCase().includes(q);
-              const inBody = (post.body || "").toLowerCase().includes(q);
-              const inAuthor = (post.authorName || "").toLowerCase().includes(q);
-              const inTags = (post.tags || []).some((t) => t.toLowerCase().includes(q));
-              if (!inTitle && !inBody && !inAuthor && !inTags) return false;
-            }
-            return true;
-          })
-          .sort((a, b) => {
-            if (a.pinned && !b.pinned) return -1;
-            if (!a.pinned && b.pinned) return 1;
-            if (sortBy === "discussed") {
-              return (b.replies?.length || 0) - (a.replies?.length || 0);
-            }
-            if (sortBy === "top") {
-              return (b.upvotes?.length || 0) - (a.upvotes?.length || 0);
-            }
-            return (b.createdAt || 0) - (a.createdAt || 0);
-          });
-      }
-
-      function renderPosts() {
-        if (selectedTag) {
-          els.activeTagBar.classList.remove("hidden");
-          els.activeTagBar.classList.add("flex");
-          els.activeTagLabel.textContent = `#${selectedTag}`;
-        } else {
-          els.activeTagBar.classList.add("hidden");
-          els.activeTagBar.classList.remove("flex");
-        }
-
-        const filtered = getFilteredAndSortedPosts();
-        if (filtered.length === 0) {
-          els.postsContainer.innerHTML = `
-            <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center shadow-xs">
-              <p class="text-sm font-bold text-slate-800">No discussions found</p>
-              <p class="text-xs text-slate-500 mt-1">Try switching channels, clearing filters, or starting a new post.</p>
-            </div>
-          `;
-          return;
-        }
-
-        els.postsContainer.innerHTML = filtered
-          .map((post) => {
-            const upvotes = post.upvotes || [];
-            const hasUpvoted = upvotes.includes(currentUserProfile.uid);
-            const repliesCount = (post.replies || []).length;
-            const allowDelete = canDeletePost(post);
-            const tagsHtml = (post.tags || [])
-              .map(
-                (tag) => `
-                <button
-                  type="button"
-                  data-tag="${escapeHtml(tag)}"
-                  class="tag-pill px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-[#008f4c] text-[11px] font-medium text-slate-600 transition cursor-pointer"
-                >
-                  #${escapeHtml(tag)}
-                </button>
-              `
-              )
-              .join("");
-
-            return `
-              <article
-                data-post-id="${escapeHtml(post.id)}"
-                class="post-card bg-white rounded-2xl border ${
-                  post.pinned ? "border-emerald-300 ring-1 ring-emerald-100" : "border-slate-200"
-                } p-4 sm:p-5 shadow-xs hover:border-[#008f4c]/50 transition cursor-pointer"
-              >
-                <div class="flex items-start gap-3.5">
-                  <!-- Upvote Column -->
-                  <button
-                    type="button"
-                    data-upvote-id="${escapeHtml(post.id)}"
-                    class="upvote-btn flex flex-col items-center justify-center min-w-[46px] py-2 px-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                      hasUpvoted
-                        ? "bg-emerald-50 border-[#008f4c] text-[#008f4c]"
-                        : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-                    }"
-                  >
-                    <span>▲</span>
-                    <span>${upvotes.length}</span>
-                  </button>
-
-                  <!-- Post Content -->
-                  <div class="flex-1 min-w-0">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                      <div class="flex flex-wrap items-center gap-2">
-                        ${
-                          post.pinned
-                            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#008f4c] text-white">📌 Pinned</span>`
-                            : ""
-                        }
-                        ${getCategoryBadgeHtml(post.category)}
-                        <span class="text-xs font-semibold text-slate-700">${escapeHtml(post.authorName)}</span>
-                        ${getRoleBadgeHtml(post.authorRole)}
-                        <span class="text-[11px] text-slate-400">• ${timeAgo(post.createdAt)}</span>
-                      </div>
-                      ${
-                        allowDelete
-                          ? `<button
-                              type="button"
-                              data-delete-post-id="${escapeHtml(post.id)}"
-                              class="feed-delete-btn px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 transition cursor-pointer"
-                            >
-                              Delete
-                            </button>`
-                          : ""
-                      }
-                    </div>
-
-                    <h3 class="text-base font-bold text-slate-900 leading-snug mb-1">
-                      ${escapeHtml(post.title)}
-                    </h3>
-                    <p class="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed">
-                      ${escapeHtml(post.body)}
-                    </p>
-
-                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-                      <div class="flex flex-wrap items-center gap-1.5">
-                        ${tagsHtml}
-                      </div>
-                      <span class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
-                        💬 ${repliesCount} ${repliesCount === 1 ? "reply" : "replies"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </article>
-            `;
-          })
-          .join("");
-
-        document.querySelectorAll(".post-card").forEach((card) => {
-          card.addEventListener("click", (e) => {
-            if (
-              e.target.closest(".upvote-btn") ||
-              e.target.closest(".tag-pill") ||
-              e.target.closest(".feed-delete-btn")
-            ) {
-              return;
-            }
-            openThreadDetail(card.dataset.postId);
-          });
-        });
-
-        document.querySelectorAll(".feed-delete-btn").forEach((btn) => {
-          btn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            deletePost(btn.dataset.deletePostId);
-          });
-        });
-
-        document.querySelectorAll(".upvote-btn").forEach((btn) => {
-          btn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            toggleUpvote(btn.dataset.upvoteId);
-          });
-        });
-
-        document.querySelectorAll(".tag-pill").forEach((pill) => {
-          pill.addEventListener("click", (e) => {
-            e.stopPropagation();
-            selectedTag = pill.dataset.tag;
-            renderPosts();
-          });
-        });
-      }
-
-      function openThreadDetail(postId) {
-        activeThreadId = postId;
-        els.feedView.classList.add("hidden");
-        els.threadDetailView.classList.remove("hidden");
-        renderThreadDetail();
-      }
-
-      function closeThreadDetail() {
-        activeThreadId = null;
-        els.threadDetailView.classList.add("hidden");
-        els.feedView.classList.remove("hidden");
-      }
-
-      function renderThreadDetail() {
-        if (!activeThreadId) return;
-        const post = posts.find((p) => p.id === activeThreadId);
-        if (!post) {
-          closeThreadDetail();
-          return;
-        }
-
-        const upvotes = post.upvotes || [];
-        const hasUpvoted = upvotes.includes(currentUserProfile.uid);
-        const canManage = canEditOrDeletePost(post);
-        const canDelete = canDeletePost(post);
-
-        const repliesHtml =
-          (post.replies || []).length === 0
-            ? `<p class="text-xs text-slate-500 py-4 text-center">No replies yet. Be the first to respond!</p>`
-            : post.replies
-                .map(
-                  (rep) => `
-                  <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
-                    <div class="flex items-center justify-between gap-2">
-                      <div class="flex items-center gap-2">
-                        <span class="text-xs font-bold text-slate-800">${escapeHtml(rep.authorName)}</span>
-                        ${getRoleBadgeHtml(rep.authorRole)}
-                        <span class="text-[11px] text-slate-400">${timeAgo(rep.createdAt)}</span>
-                      </div>
-                      ${
-                        isAdminUser() || rep.authorId === currentUserProfile.uid
-                          ? `<button type="button" data-delete-reply="${escapeHtml(
-                              rep.id
-                            )}" class="delete-reply-btn text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer">Delete</button>`
-                          : ""
-                      }
-                    </div>
-                    <p class="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed">${escapeHtml(
-                      rep.body
-                    )}</p>
-                  </div>
-                `
-                )
-                .join("");
-
-        els.threadDetailContent.innerHTML = `
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2">
-                ${
-                  post.pinned
-                    ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#008f4c] text-white">📌 Pinned</span>`
-                    : ""
-                }
-                ${getCategoryBadgeHtml(post.category)}
-                <span class="text-xs font-semibold text-slate-700">${escapeHtml(post.authorName)}</span>
-                ${getRoleBadgeHtml(post.authorRole)}
-                <span class="text-xs text-slate-400">• ${timeAgo(post.createdAt)}</span>
-              </div>
-
-              <div class="flex items-center gap-2">
-                ${
-                  isAdminUser()
-                    ? `<button id="togglePinBtn" type="button" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer">${
-                        post.pinned ? "Unpin" : "Pin"
-                      }</button>`
-                    : ""
-                }
-                ${
-                  canManage
-                    ? `
-                      <button id="editPostBtn" type="button" class="px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-[#008f4c] cursor-pointer">Edit</button>
-                    `
-                    : ""
-                }
-                ${
-                  canDelete
-                    ? `
-                      <button id="deletePostBtn" type="button" class="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 cursor-pointer">Delete</button>
-                    `
-                    : ""
-                }
-              </div>
-            </div>
-
-            <h1 class="text-lg sm:text-xl font-extrabold text-slate-900">${escapeHtml(post.title)}</h1>
-            <p class="text-sm text-slate-700 whitespace-pre-line leading-relaxed">${escapeHtml(post.body)}</p>
-
-            <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
-              <button
-                id="detailUpvoteBtn"
-                type="button"
-                class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                  hasUpvoted
-                    ? "bg-emerald-50 border-[#008f4c] text-[#008f4c]"
-                    : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
-                }"
-              >
-                <span>▲ Upvote</span>
-                <span>(${upvotes.length})</span>
-              </button>
-              <span class="text-xs text-slate-500">${(post.replies || []).length} Replies</span>
-            </div>
-
-            <div class="pt-3 space-y-2.5">
-              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Replies</h3>
-              ${repliesHtml}
-            </div>
-          </div>
-        `;
-
-        document.getElementById("detailUpvoteBtn")?.addEventListener("click", () => toggleUpvote(post.id));
-        document.getElementById("togglePinBtn")?.addEventListener("click", () => togglePinPost(post.id));
-        document.getElementById("editPostBtn")?.addEventListener("click", () => openEditPostModal(post));
-        document.getElementById("deletePostBtn")?.addEventListener("click", () => deletePost(post.id));
-        document.querySelectorAll(".delete-reply-btn").forEach((btn) => {
-          btn.addEventListener("click", () => deleteReply(post.id, btn.dataset.deleteReply));
-        });
-      }
-
-      function rerenderLocalFeed() {
-        renderCategories();
-        renderPosts();
-        if (activeThreadId) renderThreadDetail();
-      }
-
-      // Attaches Firestore real-time listeners once authenticated and handles permission errors safely
       function attachFirestoreListeners() {
         if (!db || !currentUser) return;
 
@@ -1296,20 +943,40 @@
           unsubscribeBranding = null;
         }
 
+        const postsColRef = collection(db, "artifacts", appId, "public", "data", "posts");
+
         unsubscribePosts = onSnapshot(
-          collection(db, "artifacts", appId, "public", "data", "posts"),
-          (snapshot) => {
-            if (!snapshot.empty) {
-              posts = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-              rerenderLocalFeed();
+          postsColRef,
+          async (snapshot) => {
+            if (snapshot.empty) {
+              if (!hasSeededInitialPosts) {
+                hasSeededInitialPosts = true;
+                try {
+                  const seed = SEED_POSTS[0];
+                  const { id, ...seedPayload } = seed;
+                  await addDoc(postsColRef, seedPayload);
+                } catch (seedErr) {
+                  console.warn("Could not seed initial post to Firestore:", seedErr);
+                  posts = [];
+                  rerenderLocalFeed();
+                }
+              } else {
+                posts = [];
+                rerenderLocalFeed();
+              }
+              return;
             }
+            hasSeededInitialPosts = true;
+            posts = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+            rerenderLocalFeed();
           },
           (err) => {
             console.warn("Posts listener permission/sync error, using local fallback:", err);
             isLocalPreviewMode = true;
             if (els.dbStatusBadge) {
-              els.dbStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> Local Mode`;
+              els.dbStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> Sync Blocked (${err.code || "rules"})`;
             }
+            showToast("Firestore sync blocked — check Firestore Database & Security Rules in Firebase Console.", "error");
           }
         );
 
@@ -1327,140 +994,500 @@
         );
       }
 
+      function initFirebase() {
+        if (!firebaseConfig) {
+          isLocalPreviewMode = true;
+          if (els.dbStatusBadge) {
+            els.dbStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> Preview Mode`;
+          }
+          return;
+        }
+
+        try {
+          app = initializeApp(firebaseConfig);
+          auth = getAuth(app);
+          db = getFirestore(app);
+
+          onAuthStateChanged(auth, async (user) => {
+            if (!user) {
+              try {
+                await signInAnonymously(auth);
+              } catch (anonErr) {
+                console.warn("Anonymous auth failed, falling back to local mode:", anonErr);
+                isLocalPreviewMode = true;
+                if (els.dbStatusBadge) {
+                  els.dbStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> Preview Mode`;
+                }
+              }
+              return;
+            }
+
+            currentUser = user;
+            isLocalPreviewMode = false;
+            if (els.dbStatusBadge) {
+              els.dbStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Live Sync`;
+            }
+
+            // Load user profile if stored
+            try {
+              const profSnap = await getDoc(
+                doc(db, "artifacts", appId, "users", user.uid, "profile", "info")
+              );
+              if (profSnap.exists()) {
+                currentUserProfile = { ...currentUserProfile, ...profSnap.data(), uid: user.uid };
+              } else if (!user.isAnonymous) {
+                currentUserProfile = {
+                  uid: user.uid,
+                  displayName: user.displayName || user.email?.split("@")[0] || "Student",
+                  username: user.email?.split("@")[0] || "",
+                  role: "student",
+                  updatedAt: Date.now()
+                };
+              } else {
+                currentUserProfile.uid = user.uid;
+              }
+            } catch (profErr) {
+              currentUserProfile.uid = user.uid;
+            }
+
+            updateHeaderProfileUI();
+            attachFirestoreListeners();
+            rerenderLocalFeed();
+          });
+        } catch (err) {
+          console.error("Firebase init failed:", err);
+          isLocalPreviewMode = true;
+        }
+      }
+
       // =========================================================================
       // 6. POST & REPLY MUTATIONS
       // =========================================================================
-      async function toggleUpvote(postId) {
+      async function saveSchoolLogo(newSrc) {
+        if (!isAdmin1User()) {
+          showToast("Only admin1 can change the school logo.", "error");
+          return;
+        }
+        if (!newSrc) return;
+        currentSchoolLogoSrc = newSrc;
+        if (els.schoolLogoImg) els.schoolLogoImg.src = newSrc;
+
+        if (!isLocalPreviewMode && db && currentUser) {
+          try {
+            await setDoc(
+              doc(db, "artifacts", appId, "public", "data", "settings", "branding"),
+              { logoSrc: newSrc, updatedBy: currentUserProfile.uid, updatedAt: Date.now() },
+              { merge: true }
+            );
+            showToast("School logo updated and synced!", "success");
+          } catch (err) {
+            console.error("Logo sync error:", err);
+            showToast("Logo updated locally (Firestore write blocked).", "info");
+          }
+        } else {
+          showToast("School logo updated!", "success");
+        }
+      }
+
+      async function handleDeletePost(postId) {
+        const target = posts.find((p) => p.id === postId);
+        if (!target || !canDeletePost(target)) {
+          showToast("Only the original poster or an Admin can delete this post.", "error");
+          return;
+        }
+
+        if (!isLocalPreviewMode && db && currentUser) {
+          try {
+            await deleteDoc(doc(db, "artifacts", appId, "public", "data", "posts", postId));
+            if (activeThreadId === postId) closeThreadDetail();
+            showToast("Post deleted.", "success");
+            return;
+          } catch (err) {
+            console.error("Delete post error:", err);
+          }
+        }
+
+        posts = posts.filter((p) => p.id !== postId);
+        if (activeThreadId === postId) closeThreadDetail();
+        rerenderLocalFeed();
+        showToast("Post deleted.", "success");
+      }
+
+      async function handleToggleUpvote(postId) {
         const post = posts.find((p) => p.id === postId);
         if (!post) return;
         const uid = currentUserProfile.uid;
-        const already = (post.upvotes || []).includes(uid);
+        const alreadyUpvoted = Array.isArray(post.upvotes) && post.upvotes.includes(uid);
 
-        if (already) {
-          post.upvotes = post.upvotes.filter((id) => id !== uid);
-        } else {
-          post.upvotes = [...(post.upvotes || []), uid];
-        }
-
-        if (!isLocalPreviewMode && db && !postId.startsWith("seed-")) {
+        if (!isLocalPreviewMode && db && currentUser) {
           try {
             await updateDoc(doc(db, "artifacts", appId, "public", "data", "posts", postId), {
-              upvotes: already ? arrayRemove(uid) : arrayUnion(uid)
+              upvotes: alreadyUpvoted ? arrayRemove(uid) : arrayUnion(uid)
             });
+            return;
           } catch (err) {
-            console.error("Upvote sync failed:", err);
+            console.error("Upvote error:", err);
           }
         }
+
+        const nextUpvotes = new Set(post.upvotes || []);
+        if (alreadyUpvoted) nextUpvotes.delete(uid);
+        else nextUpvotes.add(uid);
+        post.upvotes = Array.from(nextUpvotes);
         rerenderLocalFeed();
       }
 
-      async function togglePinPost(postId) {
+      async function handleTogglePin(postId) {
         if (!isAdminUser()) {
-          showToast("Only Admins can pin posts.", "error");
+          showToast("Only Admins can pin announcements.", "error");
           return;
         }
         const post = posts.find((p) => p.id === postId);
         if (!post) return;
+
+        if (!isLocalPreviewMode && db && currentUser) {
+          try {
+            await updateDoc(doc(db, "artifacts", appId, "public", "data", "posts", postId), {
+              pinned: !post.pinned
+            });
+            showToast(post.pinned ? "Post unpinned." : "Post pinned to top!", "success");
+            return;
+          } catch (err) {
+            console.error("Pin error:", err);
+          }
+        }
+
         post.pinned = !post.pinned;
-
-        if (!isLocalPreviewMode && db && !postId.startsWith("seed-")) {
-          try {
-            await updateDoc(doc(db, "artifacts", appId, "public", "data", "posts", postId), {
-              pinned: post.pinned
-            });
-          } catch (err) {
-            console.error("Pin sync failed:", err);
-          }
-        }
         rerenderLocalFeed();
-        showToast(post.pinned ? "Post pinned to top." : "Post unpinned.", "success");
+        showToast(post.pinned ? "Post pinned to top!" : "Post unpinned.", "success");
       }
 
-      async function deletePost(postId) {
-        const post = posts.find((p) => p.id === postId);
-        if (!post || !canDeletePost(post)) {
-          showToast("Only the original poster (OP) or an Admin can delete this post.", "error");
+      // =========================================================================
+      // 7. RENDERING (CATEGORIES, FEED, THREAD DETAIL)
+      // =========================================================================
+      function renderCategories() {
+        if (!els.categoryList) return;
+        els.categoryList.innerHTML = CHANNELS.map((ch) => {
+          const isActive = selectedCategory === ch.id;
+          const count =
+            ch.id === "All"
+              ? posts.length
+              : posts.filter((p) => p.category === ch.id).length;
+          return `
+            <button
+              type="button"
+              data-category="${ch.id}"
+              class="category-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                isActive
+                  ? "bg-emerald-50 text-[#008f4c] border border-emerald-200"
+                  : "text-slate-600 hover:bg-slate-100 border border-transparent"
+              }"
+            >
+              <span class="flex items-center gap-2">
+                <span>${ch.icon}</span>
+                <span>${escapeHTML(ch.label)}</span>
+              </span>
+              <span class="px-2 py-0.5 rounded-full text-[11px] ${
+                isActive ? "bg-[#008f4c] text-white" : "bg-slate-100 text-slate-500"
+              }">${count}</span>
+            </button>
+          `;
+        }).join("");
+      }
+
+      function getFilteredPosts() {
+        return posts
+          .filter((p) => {
+            if (selectedCategory !== "All" && p.category !== selectedCategory) return false;
+            if (selectedTag && !(p.tags || []).includes(selectedTag)) return false;
+            if (searchQuery.trim()) {
+              const q = searchQuery.trim().toLowerCase();
+              const hay = `${p.title} ${p.body} ${p.authorName} ${(p.tags || []).join(" ")}`.toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => {
+            if (Boolean(b.pinned) !== Boolean(a.pinned)) return b.pinned ? 1 : -1;
+            if (sortBy === "discussed") return (b.replies?.length || 0) - (a.replies?.length || 0);
+            if (sortBy === "top") return (b.upvotes?.length || 0) - (a.upvotes?.length || 0);
+            return (b.createdAt || 0) - (a.createdAt || 0);
+          });
+      }
+
+      function renderRoleBadge(role) {
+        if (role === "admin") {
+          return `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Admin</span>`;
+        }
+        if (role === "club_lead") {
+          return `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-200">Club Lead</span>`;
+        }
+        return `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-600">Student</span>`;
+      }
+
+      function renderFeed() {
+        const ch = CHANNELS.find((c) => c.id === selectedCategory) || CHANNELS[0];
+        if (els.currentCategoryTitle) els.currentCategoryTitle.textContent = ch.label;
+        if (els.currentCategoryDesc) els.currentCategoryDesc.textContent = ch.desc;
+        if (els.adminOnlyBadge) {
+          els.adminOnlyBadge.classList.toggle("hidden", selectedCategory !== "Announcements");
+        }
+        if (els.totalThreadsCount) els.totalThreadsCount.textContent = String(posts.length);
+
+        if (els.activeTagBar && els.activeTagLabel) {
+          els.activeTagBar.classList.toggle("hidden", !selectedTag);
+          els.activeTagBar.classList.toggle("flex", Boolean(selectedTag));
+          if (selectedTag) els.activeTagLabel.textContent = `#${selectedTag}`;
+        }
+
+        const filtered = getFilteredPosts();
+        if (!els.postsContainer) return;
+
+        if (filtered.length === 0) {
+          els.postsContainer.innerHTML = `
+            <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center shadow-xs">
+              <p class="text-sm font-bold text-slate-700">No discussions found</p>
+              <p class="text-xs text-slate-500 mt-1">Be the first to start a thread in this channel!</p>
+            </div>
+          `;
           return;
         }
-        posts = posts.filter((p) => p.id !== postId);
-        if (!isLocalPreviewMode && db && !postId.startsWith("seed-")) {
-          try {
-            await deleteDoc(doc(db, "artifacts", appId, "public", "data", "posts", postId));
-          } catch (err) {
-            console.error("Delete sync failed:", err);
-          }
-        }
-        if (activeThreadId === postId) {
+
+        els.postsContainer.innerHTML = filtered
+          .map((post) => {
+            const upvoteCount = Array.isArray(post.upvotes) ? post.upvotes.length : 0;
+            const hasUpvoted = Array.isArray(post.upvotes) && post.upvotes.includes(currentUserProfile.uid);
+            const replyCount = Array.isArray(post.replies) ? post.replies.length : 0;
+            const tagsHtml = (post.tags || [])
+              .map(
+                (t) =>
+                  `<button type="button" data-tag="${escapeHTML(t)}" class="tag-pill px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-[#008f4c] text-[11px] font-medium text-slate-600 transition cursor-pointer">#${escapeHTML(t)}</button>`
+              )
+              .join("");
+
+            return `
+              <article class="bg-white rounded-2xl border ${
+                post.pinned ? "border-emerald-300 ring-1 ring-emerald-100" : "border-slate-200"
+              } p-4 sm:p-5 shadow-xs hover:border-slate-300 transition">
+                <div class="flex items-start gap-3.5">
+                  <!-- Upvote Column -->
+                  <button
+                    type="button"
+                    data-upvote-id="${post.id}"
+                    class="upvote-btn flex flex-col items-center justify-center px-2.5 py-2 rounded-xl border text-xs font-bold transition cursor-pointer shrink-0 ${
+                      hasUpvoted
+                        ? "bg-emerald-50 border-emerald-300 text-[#008f4c]"
+                        : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                    }"
+                  >
+                    <span>▲</span>
+                    <span>${upvoteCount}</span>
+                  </button>
+
+                  <!-- Content Column -->
+                  <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 mb-1.5">
+                      ${
+                        post.pinned
+                          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-[#008f4c] font-bold">📌 Pinned</span>`
+                          : ""
+                      }
+                      <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">
+                        ${escapeHTML(post.category)}
+                      </span>
+                      <span>•</span>
+                      <span class="font-semibold text-slate-700">${escapeHTML(post.authorName || "Student")}</span>
+                      ${renderRoleBadge(post.authorRole)}
+                      <span>•</span>
+                      <span>${formatTimeAgo(post.createdAt)}</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      data-open-thread="${post.id}"
+                      class="open-thread-btn text-left block w-full group cursor-pointer"
+                    >
+                      <h3 class="text-base font-bold text-slate-900 group-hover:text-[#008f4c] transition">
+                        ${escapeHTML(post.title)}
+                      </h3>
+                      <p class="text-xs sm:text-sm text-slate-600 mt-1 line-clamp-2 whitespace-pre-line">
+                        ${escapeHTML(post.body)}
+                      </p>
+                    </button>
+
+                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex flex-wrap items-center gap-1.5">${tagsHtml}</div>
+
+                      <div class="flex items-center gap-2 text-xs">
+                        <button
+                          type="button"
+                          data-open-thread="${post.id}"
+                          class="open-thread-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/70 text-slate-700 font-semibold cursor-pointer"
+                        >
+                          💬 ${replyCount} ${replyCount === 1 ? "Reply" : "Replies"}
+                        </button>
+                        ${
+                          isAdminUser()
+                            ? `<button type="button" data-pin-id="${post.id}" class="pin-btn px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 font-semibold cursor-pointer">${
+                                post.pinned ? "Unpin" : "Pin"
+                              }</button>`
+                            : ""
+                        }
+                        ${
+                          canEditPost(post)
+                            ? `<button type="button" data-edit-id="${post.id}" class="edit-post-btn px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 font-semibold cursor-pointer">Edit</button>`
+                            : ""
+                        }
+                        ${
+                          canDeletePost(post)
+                            ? `<button type="button" data-delete-id="${post.id}" class="delete-post-btn px-2.5 py-1 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 font-semibold cursor-pointer">Delete</button>`
+                            : ""
+                        }
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            `;
+          })
+          .join("");
+      }
+
+      function renderThreadDetail() {
+        const post = posts.find((p) => p.id === activeThreadId);
+        if (!post) {
           closeThreadDetail();
-        }
-        rerenderLocalFeed();
-        showToast("Post deleted.", "info");
-      }
-
-      async function deleteReply(postId, replyId) {
-        const post = posts.find((p) => p.id === postId);
-        if (!post) return;
-        post.replies = (post.replies || []).filter((r) => r.id !== replyId);
-        if (!isLocalPreviewMode && db && !postId.startsWith("seed-")) {
-          try {
-            await updateDoc(doc(db, "artifacts", appId, "public", "data", "posts", postId), {
-              replies: post.replies
-            });
-          } catch (err) {
-            console.error("Reply delete sync failed:", err);
-          }
-        }
-        rerenderLocalFeed();
-        showToast("Reply removed.", "info");
-      }
-
-      // =========================================================================
-      // 7. POST MODAL & ACCOUNT MODAL LOGIC
-      // =========================================================================
-      function syncAnnouncementSelectState() {
-        const annOpt = els.postCategorySelect.querySelector('option[value="Announcements"]');
-        if (annOpt) {
-          annOpt.disabled = !isAdminUser();
-        }
-        if (!isAdminUser() && els.postCategorySelect.value === "Announcements") {
-          els.postCategorySelect.value = "Homework Help";
-        }
-        els.announcementPermissionHint.classList.toggle("hidden", isAdminUser());
-      }
-
-      function openNewPostModal() {
-        els.editingPostId.value = "";
-        els.postModalTitle.textContent = "Start a New Discussion";
-        els.submitPostBtn.textContent = "Publish Post";
-        els.postTitleInput.value = "";
-        els.postBodyInput.value = "";
-        els.postTagsInput.value = "";
-
-        if (selectedCategory !== "All") {
-          els.postCategorySelect.value = selectedCategory;
-        } else {
-          els.postCategorySelect.value = isAdminUser() ? "Announcements" : "Homework Help";
-        }
-        syncAnnouncementSelectState();
-
-        els.postModal.classList.remove("hidden");
-        els.postModal.classList.add("flex");
-      }
-
-      function openEditPostModal(post) {
-        if (!canEditOrDeletePost(post)) {
-          showToast("Only Admins can edit Announcements.", "error");
           return;
         }
-        els.editingPostId.value = post.id;
-        els.postModalTitle.textContent = "Edit Discussion";
-        els.submitPostBtn.textContent = "Save Changes";
-        els.postCategorySelect.value = post.category;
-        els.postTitleInput.value = post.title;
-        els.postBodyInput.value = post.body;
-        els.postTagsInput.value = (post.tags || []).join(", ");
-        syncAnnouncementSelectState();
+        const upvoteCount = Array.isArray(post.upvotes) ? post.upvotes.length : 0;
+        const hasUpvoted = Array.isArray(post.upvotes) && post.upvotes.includes(currentUserProfile.uid);
+        const replies = Array.isArray(post.replies) ? post.replies : [];
 
+        els.threadDetailContent.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#008f4c] font-bold border border-emerald-200">
+                  ${escapeHTML(post.category)}
+                </span>
+                <span class="font-bold text-slate-800">${escapeHTML(post.authorName || "Student")}</span>
+                ${renderRoleBadge(post.authorRole)}
+                <span>•</span>
+                <span>${formatTimeAgo(post.createdAt)}</span>
+              </div>
+
+              <div class="flex items-center gap-2 text-xs">
+                <button
+                  type="button"
+                  data-upvote-id="${post.id}"
+                  class="upvote-btn px-3 py-1 rounded-xl border font-bold cursor-pointer ${
+                    hasUpvoted
+                      ? "bg-emerald-50 border-emerald-300 text-[#008f4c]"
+                      : "bg-slate-50 border-slate-200 text-slate-700"
+                  }"
+                >
+                  ▲ Upvote (${upvoteCount})
+                </button>
+                ${
+                  canEditPost(post)
+                    ? `<button type="button" data-edit-id="${post.id}" class="edit-post-btn px-3 py-1 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer">Edit</button>`
+                    : ""
+                }
+                ${
+                  canDeletePost(post)
+                    ? `<button type="button" data-delete-id="${post.id}" class="delete-post-btn px-3 py-1 rounded-xl border border-rose-200 hover:bg-rose-50 text-rose-600 font-semibold cursor-pointer">Delete</button>`
+                    : ""
+                }
+              </div>
+            </div>
+
+            <h1 class="text-xl font-extrabold text-slate-900">${escapeHTML(post.title)}</h1>
+            <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">${escapeHTML(post.body)}</p>
+          </div>
+
+          <div class="space-y-2.5">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">
+              Replies (${replies.length})
+            </h2>
+            ${
+              replies.length === 0
+                ? `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">No replies yet. Start the conversation below!</div>`
+                : replies
+                    .map(
+                      (r) => `
+                  <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+                    <div class="flex items-center gap-2 text-xs text-slate-500 mb-1.5">
+                      <span class="font-bold text-slate-800">${escapeHTML(r.authorName || "Student")}</span>
+                      ${renderRoleBadge(r.authorRole)}
+                      <span>•</span>
+                      <span>${formatTimeAgo(r.createdAt)}</span>
+                    </div>
+                    <p class="text-sm text-slate-700 whitespace-pre-line">${escapeHTML(r.body)}</p>
+                  </div>
+                `
+                    )
+                    .join("")
+            }
+          </div>
+        `;
+      }
+
+      function openThreadDetail(postId) {
+        activeThreadId = postId;
+        els.feedView.classList.add("hidden");
+        els.threadDetailView.classList.remove("hidden");
+        renderThreadDetail();
+      }
+
+      function closeThreadDetail() {
+        activeThreadId = null;
+        els.threadDetailView.classList.add("hidden");
+        els.feedView.classList.remove("hidden");
+        renderFeed();
+      }
+
+      function rerenderLocalFeed() {
+        renderCategories();
+        if (activeThreadId) {
+          renderThreadDetail();
+        } else {
+          renderFeed();
+        }
+      }
+
+      // =========================================================================
+      // 8. MODALS & FORM SUBMISSIONS
+      // =========================================================================
+      function syncPostCategoryPermissions() {
+        const isAnnouncement = els.postCategorySelect.value === "Announcements";
+        const blocked = isAnnouncement && !isAdminUser();
+        els.announcementPermissionHint.classList.toggle("hidden", !blocked);
+        els.submitPostBtn.disabled = blocked;
+        els.submitPostBtn.classList.toggle("opacity-50", blocked);
+      }
+
+      function openPostModal(editPost = null) {
+        if (editPost) {
+          els.postModalTitle.textContent = "Edit Discussion";
+          els.submitPostBtn.textContent = "Save Changes";
+          els.editingPostId.value = editPost.id;
+          els.postCategorySelect.value = editPost.category;
+          els.postTitleInput.value = editPost.title;
+          els.postBodyInput.value = editPost.body;
+          els.postTagsInput.value = (editPost.tags || []).join(", ");
+        } else {
+          els.postModalTitle.textContent = "Start a New Discussion";
+          els.submitPostBtn.textContent = "Publish Post";
+          els.editingPostId.value = "";
+          els.postCategorySelect.value =
+            selectedCategory !== "All" && (selectedCategory !== "Announcements" || isAdminUser())
+              ? selectedCategory
+              : "Homework Help";
+          els.postTitleInput.value = "";
+          els.postBodyInput.value = "";
+          els.postTagsInput.value = "";
+        }
+        syncPostCategoryPermissions();
         els.postModal.classList.remove("hidden");
         els.postModal.classList.add("flex");
       }
@@ -1470,9 +1497,130 @@
         els.postModal.classList.remove("flex");
       }
 
-      els.postForm.addEventListener("submit", async (e) => {
+      function switchAccountTab(tabName) {
+        document.querySelectorAll(".account-tab-btn").forEach((btn) => {
+          const active = btn.dataset.tab === tabName;
+          btn.className = `account-tab-btn py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+            active ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
+          }`;
+        });
+        els.profileForm.classList.toggle("hidden", tabName !== "profile");
+        els.createAccountForm.classList.toggle("hidden", tabName !== "register");
+        els.signInForm.classList.toggle("hidden", tabName !== "signin");
+      }
+
+      function openProfileModal(defaultTab = "profile") {
+        updateHeaderProfileUI();
+        switchAccountTab(defaultTab);
+        els.profileModal.classList.remove("hidden");
+        els.profileModal.classList.add("flex");
+      }
+
+      function closeProfileModal() {
+        els.profileModal.classList.add("hidden");
+        els.profileModal.classList.remove("flex");
+      }
+
+      // =========================================================================
+      // 9. EVENT LISTENERS
+      // =========================================================================
+      els.homeBrandBtn?.addEventListener("click", () => {
+        selectedCategory = "All";
+        selectedTag = null;
+        closeThreadDetail();
+        rerenderLocalFeed();
+      });
+
+      [els.searchInputDesktop, els.searchInputMobile].forEach((input) => {
+        input?.addEventListener("input", (e) => {
+          searchQuery = e.target.value;
+          if (els.searchInputDesktop && input !== els.searchInputDesktop) {
+            els.searchInputDesktop.value = searchQuery;
+          }
+          if (els.searchInputMobile && input !== els.searchInputMobile) {
+            els.searchInputMobile.value = searchQuery;
+          }
+          if (activeThreadId) closeThreadDetail();
+          else renderFeed();
+        });
+      });
+
+      document.querySelectorAll(".sort-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          sortBy = btn.dataset.sort;
+          document.querySelectorAll(".sort-btn").forEach((b) => {
+            const active = b.dataset.sort === sortBy;
+            b.className = `sort-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              active ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
+            }`;
+          });
+          renderFeed();
+        });
+      });
+
+      els.clearTagBtn?.addEventListener("click", () => {
+        selectedTag = null;
+        renderFeed();
+      });
+
+      els.categoryList?.addEventListener("click", (e) => {
+        const btn = e.target.closest(".category-btn");
+        if (!btn) return;
+        selectedCategory = btn.dataset.category;
+        if (activeThreadId) closeThreadDetail();
+        else rerenderLocalFeed();
+      });
+
+      document.addEventListener("click", (e) => {
+        const openBtn = e.target.closest(".open-thread-btn");
+        if (openBtn) {
+          openThreadDetail(openBtn.dataset.openThread);
+          return;
+        }
+        const upvoteBtn = e.target.closest(".upvote-btn");
+        if (upvoteBtn) {
+          handleToggleUpvote(upvoteBtn.dataset.upvoteId);
+          return;
+        }
+        const pinBtn = e.target.closest(".pin-btn");
+        if (pinBtn) {
+          handleTogglePin(pinBtn.dataset.pinId);
+          return;
+        }
+        const editBtn = e.target.closest(".edit-post-btn");
+        if (editBtn) {
+          const target = posts.find((p) => p.id === editBtn.dataset.editId);
+          if (target) openPostModal(target);
+          return;
+        }
+        const deleteBtn = e.target.closest(".delete-post-btn");
+        if (deleteBtn) {
+          handleDeletePost(deleteBtn.dataset.deleteId);
+          return;
+        }
+        const tagBtn = e.target.closest(".tag-pill");
+        if (tagBtn) {
+          selectedTag = tagBtn.dataset.tag;
+          if (activeThreadId) closeThreadDetail();
+          else renderFeed();
+        }
+      });
+
+      els.backToFeedBtn?.addEventListener("click", closeThreadDetail);
+
+      els.openNewPostBtn?.addEventListener("click", () => openPostModal(null));
+      els.closePostModalBtn?.addEventListener("click", closePostModal);
+      els.cancelPostModalBtn?.addEventListener("click", closePostModal);
+      els.postCategorySelect?.addEventListener("change", syncPostCategoryPermissions);
+
+      els.postForm?.addEventListener("submit", async (e) => {
         e.preventDefault();
         const category = els.postCategorySelect.value;
+        if (category === "Announcements" && !isAdminUser()) {
+          showToast("Only Admins can publish in Announcements.", "error");
+          return;
+        }
+
         const title = els.postTitleInput.value.trim();
         const body = els.postBodyInput.value.trim();
         const tags = els.postTagsInput.value
@@ -1481,32 +1629,27 @@
           .filter(Boolean);
         const editId = els.editingPostId.value;
 
-        if (category === "Announcements" && !isAdminUser()) {
-          showToast("Only Admins can post or edit Announcements.", "error");
-          return;
-        }
         if (!title || !body) return;
 
         if (editId) {
-          const existing = posts.find((p) => p.id === editId);
-          if (existing) {
-            existing.category = category;
-            existing.title = title;
-            existing.body = body;
-            existing.tags = tags;
-
-            if (!isLocalPreviewMode && db && !editId.startsWith("seed-")) {
-              try {
-                await updateDoc(doc(db, "artifacts", appId, "public", "data", "posts", editId), {
-                  category,
-                  title,
-                  body,
-                  tags
-                });
-              } catch (err) {
-                console.error("Post update failed:", err);
-              }
+          if (!isLocalPreviewMode && db && currentUser) {
+            try {
+              await updateDoc(doc(db, "artifacts", appId, "public", "data", "posts", editId), {
+                category,
+                title,
+                body,
+                tags
+              });
+              closePostModal();
+              showToast("Post updated!", "success");
+              return;
+            } catch (err) {
+              console.error("Update post error:", err);
             }
+          }
+          const idx = posts.findIndex((p) => p.id === editId);
+          if (idx !== -1) {
+            posts[idx] = { ...posts[idx], category, title, body, tags };
           }
           closePostModal();
           rerenderLocalFeed();
@@ -1515,7 +1658,6 @@
         }
 
         const newPost = {
-          id: `post-${Date.now()}`,
           category,
           title,
           body,
@@ -1529,237 +1671,207 @@
           replies: []
         };
 
-        posts.unshift(newPost);
-
-        if (!isLocalPreviewMode && db) {
+        if (!isLocalPreviewMode && db && currentUser) {
           try {
-            const { id, ...firestorePayload } = newPost;
-            const docRef = await addDoc(
-              collection(db, "artifacts", appId, "public", "data", "posts"),
-              firestorePayload
-            );
-            newPost.id = docRef.id;
+            await addDoc(collection(db, "artifacts", appId, "public", "data", "posts"), newPost);
+            closePostModal();
+            showToast("Discussion published!", "success");
+            return;
           } catch (err) {
-            console.error("Create post sync failed:", err);
+            console.error("Add post error:", err);
           }
         }
 
+        posts.unshift({ id: `local-${Date.now()}`, ...newPost });
         closePostModal();
         rerenderLocalFeed();
         showToast("Discussion published!", "success");
       });
 
-      els.replyForm.addEventListener("submit", async (e) => {
+      els.replyForm?.addEventListener("submit", async (e) => {
         e.preventDefault();
         if (!activeThreadId) return;
         const body = els.replyBodyInput.value.trim();
         if (!body) return;
 
-        const post = posts.find((p) => p.id === activeThreadId);
-        if (!post) return;
-
-        const reply = {
-          id: `rep-${Date.now()}`,
+        const replyObj = {
+          id: `reply-${Date.now()}`,
+          body,
           authorId: currentUserProfile.uid,
           authorName: currentUserProfile.displayName || "Guest Student",
           authorRole: currentUserProfile.role || "student",
-          body,
           createdAt: Date.now()
         };
 
-        post.replies = [...(post.replies || []), reply];
-        els.replyBodyInput.value = "";
-
-        if (!isLocalPreviewMode && db && !post.id.startsWith("seed-")) {
-          try {
-            await updateDoc(doc(db, "artifacts", appId, "public", "data", "posts", post.id), {
-              replies: arrayUnion(reply)
-            });
-          } catch (err) {
-            console.error("Reply sync failed:", err);
-          }
-        }
-
-        rerenderLocalFeed();
-        showToast("Reply posted!", "success");
-      });
-
-      function switchAccountTab(tabName) {
-        document.querySelectorAll(".account-tab-btn").forEach((btn) => {
-          const active = btn.dataset.tab === tabName;
-          btn.className = `account-tab-btn py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-            active
-              ? "bg-white text-slate-900 shadow-xs"
-              : "text-slate-600 hover:text-slate-900"
-          }`;
-        });
-        els.profileForm.classList.toggle("hidden", tabName !== "profile");
-        els.createAccountForm.classList.toggle("hidden", tabName !== "register");
-        els.signInForm.classList.toggle("hidden", tabName !== "signin");
-      }
-
-      function openProfileModal() {
-        els.profileNameInput.value = currentUserProfile.displayName || "";
-        els.profileRoleSelect.value = currentUserProfile.role || "student";
-        const adminOption = els.profileRoleSelect.querySelector('option[value="admin"]');
-        if (adminOption) {
-          adminOption.disabled = !isAdminUser();
-        }
-        if (els.roleLockHint) {
-          els.roleLockHint.classList.toggle("hidden", isAdminUser());
-        }
-        if (els.accountStatusBanner) {
-          if (currentUserProfile.username) {
-            els.accountStatusBanner.innerHTML = `Signed in as <strong>${escapeHtml(
-              currentUserProfile.displayName
-            )}</strong>`;
-            els.signOutAccountBtn?.classList.remove("hidden");
-          } else {
-            els.accountStatusBanner.textContent = "Browsing as Guest • Create an account or sign in anytime.";
-            els.signOutAccountBtn?.classList.add("hidden");
-          }
-        }
-        switchAccountTab("profile");
-        els.profileModal.classList.remove("hidden");
-        els.profileModal.classList.add("flex");
-      }
-
-      function closeProfileModal() {
-        els.profileModal.classList.add("hidden");
-        els.profileModal.classList.remove("flex");
-      }
-
-      function updateHeaderProfileUI() {
-        const roleLabels = {
-          student: "Student",
-          club_lead: "Club Lead",
-          admin: "Admin"
-        };
-        const name = currentUserProfile.displayName || "Guest Student";
-        els.headerAvatar.textContent = name.charAt(0).toUpperCase();
-        els.headerUserName.textContent = name;
-        els.headerUserRole.textContent = roleLabels[currentUserProfile.role] || "Student";
-        els.replyAuthorLabel.textContent = name;
-        if (els.logoControlWrapper) {
-          els.logoControlWrapper.classList.toggle("hidden", !canChangeSchoolLogo());
-        }
-      }
-
-      async function saveSchoolLogo(newSrc) {
-        if (!canChangeSchoolLogo()) {
-          showToast("Only admin1 can change the school logo.", "error");
-          return;
-        }
-        currentSchoolLogoSrc = newSrc;
-        if (els.schoolLogoImg) {
-          els.schoolLogoImg.src = newSrc;
-        }
         if (!isLocalPreviewMode && db && currentUser) {
           try {
-            await setDoc(
-              doc(db, "artifacts", appId, "public", "data", "settings", "branding"),
-              { logoSrc: newSrc, updatedBy: "admin1", updatedAt: Date.now() },
-              { merge: true }
-            );
+            await updateDoc(doc(db, "artifacts", appId, "public", "data", "posts", activeThreadId), {
+              replies: arrayUnion(replyObj)
+            });
+            els.replyBodyInput.value = "";
+            showToast("Reply posted!", "success");
+            return;
           } catch (err) {
-            console.error("Failed to save school logo:", err);
+            console.error("Reply error:", err);
           }
         }
-        showToast("CSKPHC school logo updated!", "success");
-      }
+
+        const post = posts.find((p) => p.id === activeThreadId);
+        if (post) {
+          post.replies = [...(post.replies || []), replyObj];
+          els.replyBodyInput.value = "";
+          renderThreadDetail();
+          renderCategories();
+          showToast("Reply posted!", "success");
+        }
+      });
+
+      // Account & Profile Handlers
+      els.openProfileBtn?.addEventListener("click", () => openProfileModal("profile"));
+      els.closeProfileModalBtn?.addEventListener("click", closeProfileModal);
+
+      document.querySelectorAll(".account-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => switchAccountTab(btn.dataset.tab));
+      });
 
       els.profileForm?.addEventListener("submit", async (e) => {
         e.preventDefault();
-        const nextName = els.profileNameInput.value.trim();
-        let nextRole = els.profileRoleSelect.value;
-        if (!nextName) {
-          showToast("Display name cannot be empty.", "error");
-          return;
-        }
-        if (nextName.toLowerCase() === "admin1" && !canChangeSchoolLogo()) {
+        const requestedName = els.profileNameInput.value.trim();
+        if (!requestedName) return;
+
+        if (requestedName.toLowerCase() === "admin1" && !isAdmin1User()) {
           showToast("The display name 'admin1' is reserved.", "error");
           return;
         }
-        if (nextRole === "admin" && !isAdminUser()) {
-          nextRole = "student";
+
+        const requestedRole = els.profileRoleSelect.value;
+        const safeRole = isAdminUser()
+          ? requestedRole
+          : requestedRole === "admin"
+          ? "student"
+          : requestedRole;
+
+        currentUserProfile = {
+          ...currentUserProfile,
+          displayName: requestedName,
+          role: safeRole,
+          updatedAt: Date.now()
+        };
+
+        if (!isLocalPreviewMode && db && currentUser) {
+          try {
+            await setDoc(
+              doc(db, "artifacts", appId, "users", currentUser.uid, "profile", "info"),
+              currentUserProfile,
+              { merge: true }
+            );
+          } catch (err) {
+            console.error("Save profile error:", err);
+          }
         }
-        currentUserProfile.displayName = nextName;
-        currentUserProfile.role = nextRole;
-        currentUserProfile.updatedAt = Date.now();
+
         updateHeaderProfileUI();
         closeProfileModal();
-        rerenderLocalFeed();
         showToast("Profile updated!", "success");
       });
 
-      els.createAccountForm.addEventListener("submit", async (e) => {
+      els.logoFileInput?.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === "string") {
+            saveSchoolLogo(reader.result);
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+
+      els.applyLogoUrlBtn?.addEventListener("click", () => {
+        const url = els.logoUrlInput.value.trim();
+        if (!url) return;
+        saveSchoolLogo(url);
+        els.logoUrlInput.value = "";
+      });
+
+      els.createAccountForm?.addEventListener("submit", async (e) => {
         e.preventDefault();
         const username = els.regNameInput.value.trim();
         const password = els.regPasswordInput.value;
-        const role = els.regRoleSelect.value;
+        const role = els.regRoleSelect.value === "club_lead" ? "club_lead" : "student";
 
         if (!username || password.length < 6) {
-          showToast("Please enter a username and password (min 6 chars).", "error");
+          showToast("Enter a username and a password of at least 6 characters.", "error");
           return;
         }
-
         if (username.toLowerCase() === "admin1") {
           showToast("Username 'admin1' is reserved.", "error");
           return;
         }
 
-        const sanitizedSlug = username.toLowerCase().replace(/[^a-z0-9._-]/g, "") || `user${Date.now()}`;
-        const internalAuthEmail = `${sanitizedSlug}@cskphc.local`;
-        const newProfile = {
-          uid: `acct-${Date.now()}`,
-          displayName: username,
-          username,
-          role,
-          updatedAt: Date.now()
-        };
-
-        if (!isLocalPreviewMode && auth && db) {
+        if (!isLocalPreviewMode && auth) {
           try {
-            const cred = await createUserWithEmailAndPassword(auth, internalAuthEmail, password);
-            newProfile.uid = cred.user.uid;
-            await setDoc(
-              doc(db, "artifacts", appId, "users", cred.user.uid, "profile", "info"),
-              newProfile
+            const cred = await createUserWithEmailAndPassword(
+              auth,
+              usernameToInternalEmail(username),
+              password
             );
+            currentUserProfile = {
+              uid: cred.user.uid,
+              displayName: username,
+              username,
+              role,
+              updatedAt: Date.now()
+            };
+            if (db) {
+              await setDoc(
+                doc(db, "artifacts", appId, "users", cred.user.uid, "profile", "info"),
+                currentUserProfile,
+                { merge: true }
+              );
+            }
+            updateHeaderProfileUI();
+            els.regNameInput.value = "";
+            els.regPasswordInput.value = "";
+            closeProfileModal();
+            showToast(`Account created! Welcome, ${username}.`, "success");
+            return;
           } catch (err) {
-            console.warn("Firebase account creation fallback to local:", err);
+            showToast(err.message || "Could not create account.", "error");
+            return;
           }
         }
 
-        localAccounts = localAccounts.filter(
-          (a) => a.displayName.toLowerCase() !== username.toLowerCase()
-        );
-        localAccounts.push({ ...newProfile, password });
-        currentUserProfile = newProfile;
-        updateHeaderProfileUI();
+        if (localAccounts.some((acc) => acc.displayName.toLowerCase() === username.toLowerCase())) {
+          showToast("That username is already taken.", "error");
+          return;
+        }
 
+        const newAcc = {
+          uid: `user-${Date.now()}`,
+          displayName: username,
+          username,
+          password,
+          role,
+          updatedAt: Date.now()
+        };
+        localAccounts.push(newAcc);
+        currentUserProfile = { ...newAcc };
+        updateHeaderProfileUI();
         els.regNameInput.value = "";
         els.regPasswordInput.value = "";
         closeProfileModal();
-        rerenderLocalFeed();
         showToast(`Account created! Welcome, ${username}.`, "success");
       });
 
-      els.signInForm.addEventListener("submit", async (e) => {
+      els.signInForm?.addEventListener("submit", async (e) => {
         e.preventDefault();
         const username = els.loginUsernameInput.value.trim();
         const password = els.loginPasswordInput.value;
 
-        if (!username || !password) {
-          showToast("Please enter both username and password.", "error");
-          return;
-        }
-
-        const isAdmin1Match = username.toLowerCase() === "admin1" && password === "admin123";
-
-        if (isAdmin1Match) {
+        if (username.toLowerCase() === "admin1" && password === "admin123") {
           currentUserProfile = {
-            uid: "admin-1",
+            uid: currentUser?.uid || "admin-1",
             displayName: "admin1",
             username: "admin1",
             role: "admin",
@@ -1785,24 +1897,23 @@
           return;
         }
 
-        const sanitizedSlug = username.toLowerCase().replace(/[^a-z0-9._-]/g, "") || username.toLowerCase();
-        const internalAuthEmail = `${sanitizedSlug}@cskphc.local`;
-
         if (!isLocalPreviewMode && auth) {
           try {
-            const cred = await signInWithEmailAndPassword(auth, internalAuthEmail, password);
-            const snap = await getDoc(doc(db, "artifacts", appId, "users", cred.user.uid, "profile", "info"));
-            if (snap.exists()) {
-              currentUserProfile = { ...snap.data(), uid: cred.user.uid, username };
-            } else {
-              currentUserProfile = {
-                uid: cred.user.uid,
-                displayName: username,
-                username,
-                role: "student",
-                updatedAt: Date.now()
-              };
-            }
+            const cred = await signInWithEmailAndPassword(
+              auth,
+              usernameToInternalEmail(username),
+              password
+            );
+            const profSnap = db
+              ? await getDoc(doc(db, "artifacts", appId, "users", cred.user.uid, "profile", "info"))
+              : null;
+            currentUserProfile = {
+              uid: cred.user.uid,
+              displayName: profSnap?.exists() ? profSnap.data().displayName : username,
+              username,
+              role: profSnap?.exists() ? profSnap.data().role : "student",
+              updatedAt: Date.now()
+            };
             updateHeaderProfileUI();
             els.loginUsernameInput.value = "";
             els.loginPasswordInput.value = "";
@@ -1811,29 +1922,20 @@
             showToast(`Signed in as ${currentUserProfile.displayName}!`, "success");
             return;
           } catch (err) {
-            console.warn("Firebase sign-in fallback:", err);
+            showToast("Invalid username or password.", "error");
+            return;
           }
         }
 
         const matched = localAccounts.find(
-          (a) =>
-            a.displayName.toLowerCase() === username.toLowerCase() &&
-            a.password === password
+          (acc) => acc.displayName.toLowerCase() === username.toLowerCase() && acc.password === password
         );
-
         if (!matched) {
-          showToast("Invalid username or password. Check your details or create an account first.", "error");
+          showToast("Invalid username or password.", "error");
           return;
         }
 
-        currentUserProfile = {
-          uid: matched.uid,
-          displayName: matched.displayName,
-          username: matched.displayName,
-          role: matched.role,
-          updatedAt: Date.now()
-        };
-
+        currentUserProfile = { ...matched, username: matched.displayName };
         updateHeaderProfileUI();
         els.loginUsernameInput.value = "";
         els.loginPasswordInput.value = "";
@@ -1844,96 +1946,43 @@
 
       els.googleSignInBtn?.addEventListener("click", async () => {
         if (isLocalPreviewMode || !auth) {
-          showToast("Google sign-in requires Firebase Live Sync mode.", "error");
+          showToast("Google Sign-In requires Firebase Authentication.", "error");
           return;
         }
-
         try {
           const provider = new GoogleAuthProvider();
           const result = await signInWithPopup(auth, provider);
-          const googleUser = result.user;
-
-          let resolvedRole = "student";
-          let resolvedName =
-            googleUser.displayName || googleUser.email?.split("@")[0] || "Google Student";
-
-          // Prevent non-admin1 Google accounts from taking the reserved admin1 display name
-          if (resolvedName.trim().toLowerCase() === "admin1") {
-            resolvedName = "CSKPHC Member";
-          }
-
+          const gUser = result.user;
+          currentUserProfile = {
+            uid: gUser.uid,
+            displayName: gUser.displayName || gUser.email?.split("@")[0] || "Google Student",
+            username: gUser.email || gUser.uid,
+            role: "student",
+            updatedAt: Date.now()
+          };
           if (db) {
-            try {
-              const profileRef = doc(
-                db,
-                "artifacts",
-                appId,
-                "users",
-                googleUser.uid,
-                "profile",
-                "info"
-              );
-              const existingSnap = await getDoc(profileRef);
-              if (existingSnap.exists()) {
-                const saved = existingSnap.data();
-                resolvedRole = saved.role === "admin" ? "admin" : saved.role || "student";
-                if (saved.displayName && saved.displayName.trim().toLowerCase() !== "admin1") {
-                  resolvedName = saved.displayName;
-                }
-              }
-
-              currentUserProfile = {
-                uid: googleUser.uid,
-                displayName: resolvedName,
-                username: googleUser.email || resolvedName,
-                role: resolvedRole,
-                updatedAt: Date.now()
-              };
-
-              await setDoc(profileRef, currentUserProfile, { merge: true });
-            } catch (profileErr) {
-              console.warn("Google profile Firestore sync warning:", profileErr);
-              currentUserProfile = {
-                uid: googleUser.uid,
-                displayName: resolvedName,
-                username: googleUser.email || resolvedName,
-                role: resolvedRole,
-                updatedAt: Date.now()
-              };
-            }
-          } else {
-            currentUserProfile = {
-              uid: googleUser.uid,
-              displayName: resolvedName,
-              username: googleUser.email || resolvedName,
-              role: resolvedRole,
-              updatedAt: Date.now()
-            };
+            await setDoc(
+              doc(db, "artifacts", appId, "users", gUser.uid, "profile", "info"),
+              currentUserProfile,
+              { merge: true }
+            );
           }
-
           updateHeaderProfileUI();
           closeProfileModal();
           rerenderLocalFeed();
           showToast(`Signed in with Google as ${currentUserProfile.displayName}!`, "success");
         } catch (err) {
-          if (err?.code === "auth/popup-closed-by-user") {
-            showToast("Google sign-in popup was closed.", "info");
-          } else if (err?.code === "auth/operation-not-allowed") {
-            showToast("Enable Google sign-in in Firebase Authentication first.", "error");
-          } else {
-            console.error("Google sign-in error:", err);
-            showToast(err?.message || "Could not sign in with Google.", "error");
-          }
+          console.error("Google sign-in error:", err);
+          showToast(err.message || "Google sign-in failed.", "error");
         }
       });
 
-      els.signOutAccountBtn.addEventListener("click", async () => {
+      els.signOutAccountBtn?.addEventListener("click", async () => {
         if (!isLocalPreviewMode && auth) {
           try {
             await signOut(auth);
-            await signInAnonymously(auth);
           } catch (err) {
-            console.warn("Sign out error:", err);
+            console.error("Sign out error:", err);
           }
         }
         currentUserProfile = {
@@ -1946,137 +1995,15 @@
         updateHeaderProfileUI();
         closeProfileModal();
         rerenderLocalFeed();
-        showToast("Signed out to Guest session.", "info");
-      });
-
-      els.logoFileInput?.addEventListener("change", (e) => {
-        if (!canChangeSchoolLogo()) {
-          showToast("Only the admin1 account can change the school logo.", "error");
-          e.target.value = "";
-          return;
-        }
-        const file = e.target.files?.[0];
-        if (!file || !els.schoolLogoImg) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (typeof reader.result === "string") {
-            saveSchoolLogo(reader.result);
-          }
-        };
-        reader.readAsDataURL(file);
-      });
-
-      els.applyLogoUrlBtn?.addEventListener("click", () => {
-        if (!canChangeSchoolLogo()) {
-          showToast("Only the admin1 account can change the school logo.", "error");
-          return;
-        }
-        const url = els.logoUrlInput?.value.trim();
-        if (!url) {
-          showToast("Please paste a valid image URL.", "error");
-          return;
-        }
-        saveSchoolLogo(url);
-        els.logoUrlInput.value = "";
+        showToast("Signed out.", "info");
       });
 
       // =========================================================================
-      // 8. EVENT LISTENERS & BOOTSTRAP
+      // 10. INITIALIZE APPLICATION
       // =========================================================================
-      els.homeBrandBtn.addEventListener("click", () => {
-        selectedCategory = "All";
-        selectedTag = null;
-        searchQuery = "";
-        els.searchInputDesktop.value = "";
-        els.searchInputMobile.value = "";
-        closeThreadDetail();
-        rerenderLocalFeed();
-      });
-
-      [els.searchInputDesktop, els.searchInputMobile].forEach((input) => {
-        input?.addEventListener("input", (e) => {
-          searchQuery = e.target.value;
-          if (els.searchInputDesktop && input !== els.searchInputDesktop) {
-            els.searchInputDesktop.value = searchQuery;
-          }
-          if (els.searchInputMobile && input !== els.searchInputMobile) {
-            els.searchInputMobile.value = searchQuery;
-          }
-          renderPosts();
-        });
-      });
-
-      document.querySelectorAll(".sort-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          sortBy = btn.dataset.sort;
-          document.querySelectorAll(".sort-btn").forEach((b) => {
-            const active = b.dataset.sort === sortBy;
-            b.className = `sort-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-              active
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            }`;
-          });
-          renderPosts();
-        });
-      });
-
-      document.querySelectorAll(".account-tab-btn").forEach((btn) => {
-        btn.addEventListener("click", () => switchAccountTab(btn.dataset.tab));
-      });
-
-      els.clearTagBtn.addEventListener("click", () => {
-        selectedTag = null;
-        renderPosts();
-      });
-
-      els.backToFeedBtn.addEventListener("click", closeThreadDetail);
-      els.openNewPostBtn.addEventListener("click", openNewPostModal);
-      els.closePostModalBtn.addEventListener("click", closePostModal);
-      els.cancelPostModalBtn.addEventListener("click", closePostModal);
-      els.openProfileBtn.addEventListener("click", openProfileModal);
-      els.closeProfileModalBtn.addEventListener("click", closeProfileModal);
-
-      async function bootstrap() {
-        updateHeaderProfileUI();
-        rerenderLocalFeed();
-
-        if (!firebaseConfig) {
-          els.dbStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Preview Mode`;
-          return;
-        }
-
-        try {
-          app = initializeApp(firebaseConfig);
-          auth = getAuth(app);
-          db = getFirestore(app);
-
-          onAuthStateChanged(auth, async (user) => {
-            currentUser = user;
-            if (!user) {
-              try {
-                await signInAnonymously(auth);
-              } catch (authErr) {
-                console.warn("Anonymous auth failed, using local preview mode:", authErr);
-                isLocalPreviewMode = true;
-                els.dbStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Preview Mode`;
-              }
-              return;
-            }
-            if (!currentUserProfile.username) {
-              currentUserProfile.uid = user.uid;
-            }
-            isLocalPreviewMode = false;
-            els.dbStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Live Sync`;
-            attachFirestoreListeners();
-          });
-        } catch (err) {
-          console.warn("Falling back to local preview mode:", err);
-          isLocalPreviewMode = true;
-        }
-      }
-
-      bootstrap();
+      updateHeaderProfileUI();
+      rerenderLocalFeed();
+      initFirebase();
     </script>
   </body>
 </html>
