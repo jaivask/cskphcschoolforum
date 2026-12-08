@@ -15,6 +15,14 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script>
+      window.syncFavicon = function syncFavicon(src) {
+        var link = document.getElementById("faviconLink");
+        if (link && src) {
+          link.href = src;
+        }
+      };
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 font-['Inter',sans-serif] antialiased min-h-screen flex flex-col">
     <!-- Top Navigation Header -->
@@ -761,7 +769,7 @@
       // 3. DOM ELEMENT REFERENCES
       // =========================================================================
       const els = {
-        els.schoolLogoImg: document.getElementById("schoolLogoImg"),
+        schoolLogoImg: document.getElementById("schoolLogoImg"),
         faviconLink: document.getElementById("faviconLink"),
         searchInputDesktop: document.getElementById("searchInputDesktop"),
         searchInputMobile: document.getElementById("searchInputMobile"),
@@ -881,7 +889,7 @@
           link.href = src;
         }
       }
-
+      window.syncFavicon = syncFavicon;
       function isAdmin1User() {
         return (
           isAdminUser() &&
@@ -936,9 +944,9 @@
           els.signOutAccountBtn.classList.toggle("hidden", !isSignedInAccount);
         }
         if (els.accountStatusBanner) {
-      function syncFavicon(href) {
-        if (els.faviconLink && href) {
-          els.faviconLink.href = href;
+          els.accountStatusBanner.innerHTML = isSignedInAccount
+            ? `<span>Signed in as <strong>${escapeHTML(name)}</strong></span>`
+            : `<span>Browsing as Guest • Create an account or sign in anytime.</span>`;
         }
       }
 
