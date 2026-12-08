@@ -744,16 +744,7 @@
       };
 
       let posts = SEED_POSTS.map((p) => ({ ...p, replies: [...p.replies] }));
-      // Keep only the admin1 account
-      let localAccounts = [
-        {
-          uid: "admin-1",
-          displayName: "admin1",
-          password: "admin123",
-          role: "admin",
-          updatedAt: Date.now()
-        }
-      ];
+      let localAccounts = [];
       let currentSchoolLogoSrc = "logo.png";
       let selectedCategory = "All";
       let selectedTag = null;
@@ -1900,35 +1891,6 @@
         const username = els.loginUsernameInput.value.trim();
         const password = els.loginPasswordInput.value;
 
-        if (username.toLowerCase() === "admin1" && password === "admin123") {
-          sessionStorage.setItem(ADMIN_SESSION_KEY, "true");
-          currentUserProfile = {
-            uid: currentUser?.uid || "admin-1",
-            displayName: "admin1",
-            username: "admin1",
-            role: "admin",
-            updatedAt: Date.now()
-          };
-          if (!isLocalPreviewMode && db && currentUser) {
-            try {
-              await setDoc(
-                doc(db, "artifacts", appId, "users", currentUser.uid, "profile", "info"),
-                currentUserProfile,
-                { merge: true }
-              );
-            } catch (err) {
-              console.error("Admin1 profile sync error:", err);
-            }
-          }
-          updateHeaderProfileUI();
-          els.loginUsernameInput.value = "";
-          els.loginPasswordInput.value = "";
-          closeProfileModal();
-          rerenderLocalFeed();
-          showToast("Signed in as admin1 (Logo & Admin controls unlocked).", "success");
-          return;
-        }
-
         if (!isLocalPreviewMode && auth) {
           try {
             const cred = await signInWithEmailAndPassword(
@@ -1939,13 +1901,24 @@
             const profSnap = db
               ? await getDoc(doc(db, "artifacts", appId, "users", cred.user.uid, "profile", "info"))
               : null;
+            const isAdminAccount = username.toLowerCase() === "admin1";
+            if (isAdminAccount) {
+              sessionStorage.setItem(ADMIN_SESSION_KEY, "true");
+            }
             currentUserProfile = {
               uid: cred.user.uid,
               displayName: profSnap?.exists() ? profSnap.data().displayName : username,
               username,
-              role: profSnap?.exists() ? profSnap.data().role : "student",
+              role: isAdminAccount ? "admin" : profSnap?.exists() ? profSnap.data().role : "student",
               updatedAt: Date.now()
             };
+            if (isAdminAccount && db) {
+              await setDoc(
+                doc(db, "artifacts", appId, "users", cred.user.uid, "profile", "info"),
+                currentUserProfile,
+                { merge: true }
+              );
+            }
             updateHeaderProfileUI();
             els.loginUsernameInput.value = "";
             els.loginPasswordInput.value = "";
