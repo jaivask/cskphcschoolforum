@@ -1513,6 +1513,12 @@
       function closePostModal() {
         els.postModal.classList.add("hidden");
         els.postModal.classList.remove("flex");
+        if (els.postForm) els.postForm.reset();
+        if (els.editingPostId) els.editingPostId.value = "";
+        if (els.submitPostBtn) {
+          els.submitPostBtn.disabled = false;
+          els.submitPostBtn.textContent = "Publish Post";
+        }
       }
 
       function switchAccountTab(tabName) {
@@ -1633,6 +1639,8 @@
 
       els.postForm?.addEventListener("submit", async (e) => {
         e.preventDefault();
+        if (els.submitPostBtn?.disabled) return;
+
         const category = els.postCategorySelect.value;
         if (category === "Announcements" && !isAdminUser()) {
           showToast("Only Admins can publish in Announcements.", "error");
@@ -1649,9 +1657,13 @@
 
         if (!title || !body) return;
 
-        if (editId) {
-          if (!isLocalPreviewMode && db && currentUser) {
-            try {
+        const originalBtnText = els.submitPostBtn.textContent;
+        els.submitPostBtn.disabled = true;
+        els.submitPostBtn.textContent = editId ? "Saving..." : "Publishing...";
+
+        try {
+          if (editId) {
+            if (!isLocalPreviewMode && db && currentUser) {
               await updateDoc(doc(db, "artifacts", appId, "public", "data", "posts", editId), {
                 category,
                 title,
@@ -1661,53 +1673,48 @@
               closePostModal();
               showToast("Post updated!", "success");
               return;
-            } catch (err) {
-              console.error("Update post error:", err);
-              showToast(`Failed to update post (${err.code || err.message})`, "error");
-              return;
             }
+            const idx = posts.findIndex((p) => p.id === editId);
+            if (idx !== -1) {
+              posts[idx] = { ...posts[idx], category, title, body, tags };
+            }
+            closePostModal();
+            rerenderLocalFeed();
+            showToast("Post updated!", "success");
+            return;
           }
-          const idx = posts.findIndex((p) => p.id === editId);
-          if (idx !== -1) {
-            posts[idx] = { ...posts[idx], category, title, body, tags };
-          }
-          closePostModal();
-          rerenderLocalFeed();
-          showToast("Post updated!", "success");
-          return;
-        }
 
-        const newPost = {
-          category,
-          title,
-          body,
-          tags,
-          authorId: currentUserProfile.uid,
-          authorName: currentUserProfile.displayName || "Guest Student",
-          authorRole: currentUserProfile.role || "student",
-          pinned: false,
-          upvotes: [currentUserProfile.uid],
-          createdAt: Date.now(),
-          replies: []
-        };
+          const newPost = {
+            category,
+            title,
+            body,
+            tags,
+            authorId: currentUserProfile.uid,
+            authorName: currentUserProfile.displayName || "Guest Student",
+            authorRole: currentUserProfile.role || "student",
+            pinned: false,
+            upvotes: [currentUserProfile.uid],
+            createdAt: Date.now(),
+            replies: []
+          };
 
-        if (!isLocalPreviewMode && db && currentUser) {
-          try {
+          if (!isLocalPreviewMode && db && currentUser) {
             await addDoc(collection(db, "artifacts", appId, "public", "data", "posts"), newPost);
             closePostModal();
             showToast("Discussion saved to database!", "success");
             return;
-          } catch (err) {
-            console.error("Add post error:", err);
-            showToast(`Database write blocked (${err.code || err.message}) — check Firestore Rules!`, "error");
-            return;
           }
-        }
 
-        posts.unshift({ id: `local-${Date.now()}`, ...newPost });
-        closePostModal();
-        rerenderLocalFeed();
-        showToast("Discussion published!", "success");
+          posts.unshift({ id: `local-${Date.now()}`, ...newPost });
+          closePostModal();
+          rerenderLocalFeed();
+          showToast("Discussion published!", "success");
+        } catch (err) {
+          console.error("Post submit error:", err);
+          els.submitPostBtn.disabled = false;
+          els.submitPostBtn.textContent = originalBtnText;
+          showToast(`Failed to publish (${err.code || err.message})`, "error");
+        }
       });
 
       els.replyForm?.addEventListener("submit", async (e) => {
