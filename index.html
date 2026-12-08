@@ -761,6 +761,7 @@
       let sortBy = "latest";
       let activeThreadId = null;
       let hasSeededInitialPosts = false;
+      const ADMIN_SESSION_KEY = "cskphc_admin1_session";
 
       // =========================================================================
       // 3. DOM ELEMENT REFERENCES
@@ -1028,26 +1029,37 @@
               els.dbStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Live Sync`;
             }
 
-            // Load user profile if stored
-            try {
-              const profSnap = await getDoc(
-                doc(db, "artifacts", appId, "users", user.uid, "profile", "info")
-              );
-              if (profSnap.exists()) {
-                currentUserProfile = { ...currentUserProfile, ...profSnap.data(), uid: user.uid };
-              } else if (!user.isAnonymous) {
-                currentUserProfile = {
-                  uid: user.uid,
-                  displayName: user.displayName || user.email?.split("@")[0] || "Student",
-                  username: user.email?.split("@")[0] || "",
-                  role: "student",
-                  updatedAt: Date.now()
-                };
-              } else {
+            // Restore admin1 session if active in this browser
+            if (sessionStorage.getItem(ADMIN_SESSION_KEY) === "true") {
+              currentUserProfile = {
+                uid: user.uid,
+                displayName: "admin1",
+                username: "admin1",
+                role: "admin",
+                updatedAt: Date.now()
+              };
+            } else {
+              // Load user profile if stored
+              try {
+                const profSnap = await getDoc(
+                  doc(db, "artifacts", appId, "users", user.uid, "profile", "info")
+                );
+                if (profSnap.exists()) {
+                  currentUserProfile = { ...currentUserProfile, ...profSnap.data(), uid: user.uid };
+                } else if (!user.isAnonymous) {
+                  currentUserProfile = {
+                    uid: user.uid,
+                    displayName: user.displayName || user.email?.split("@")[0] || "Student",
+                    username: user.email?.split("@")[0] || "",
+                    role: "student",
+                    updatedAt: Date.now()
+                  };
+                } else {
+                  currentUserProfile.uid = user.uid;
+                }
+              } catch (profErr) {
                 currentUserProfile.uid = user.uid;
               }
-            } catch (profErr) {
-              currentUserProfile.uid = user.uid;
             }
 
             updateHeaderProfileUI();
@@ -1079,10 +1091,10 @@
               { logoSrc: newSrc, updatedBy: currentUserProfile.uid, updatedAt: Date.now() },
               { merge: true }
             );
-            showToast("School logo updated and synced!", "success");
+            showToast("School logo updated and saved to database!", "success");
           } catch (err) {
             console.error("Logo sync error:", err);
-            showToast("Logo updated locally (Firestore write blocked).", "info");
+            showToast(`Logo not saved to database (${err.code || err.message})`, "error");
           }
         } else {
           showToast("School logo updated!", "success");
@@ -1104,6 +1116,8 @@
             return;
           } catch (err) {
             console.error("Delete post error:", err);
+            showToast(`Delete failed (${err.code || err.message})`, "error");
+            return;
           }
         }
 
@@ -1127,6 +1141,8 @@
             return;
           } catch (err) {
             console.error("Upvote error:", err);
+            showToast(`Upvote failed (${err.code || err.message})`, "error");
+            return;
           }
         }
 
@@ -1154,6 +1170,8 @@
             return;
           } catch (err) {
             console.error("Pin error:", err);
+            showToast(`Pin failed (${err.code || err.message})`, "error");
+            return;
           }
         }
 
@@ -1645,6 +1663,8 @@
               return;
             } catch (err) {
               console.error("Update post error:", err);
+              showToast(`Failed to update post (${err.code || err.message})`, "error");
+              return;
             }
           }
           const idx = posts.findIndex((p) => p.id === editId);
@@ -1675,10 +1695,12 @@
           try {
             await addDoc(collection(db, "artifacts", appId, "public", "data", "posts"), newPost);
             closePostModal();
-            showToast("Discussion published!", "success");
+            showToast("Discussion saved to database!", "success");
             return;
           } catch (err) {
             console.error("Add post error:", err);
+            showToast(`Database write blocked (${err.code || err.message}) — check Firestore Rules!`, "error");
+            return;
           }
         }
 
@@ -1709,10 +1731,12 @@
               replies: arrayUnion(replyObj)
             });
             els.replyBodyInput.value = "";
-            showToast("Reply posted!", "success");
+            showToast("Reply saved to database!", "success");
             return;
           } catch (err) {
             console.error("Reply error:", err);
+            showToast(`Reply failed (${err.code || err.message})`, "error");
+            return;
           }
         }
 
@@ -1870,6 +1894,7 @@
         const password = els.loginPasswordInput.value;
 
         if (username.toLowerCase() === "admin1" && password === "admin123") {
+          sessionStorage.setItem(ADMIN_SESSION_KEY, "true");
           currentUserProfile = {
             uid: currentUser?.uid || "admin-1",
             displayName: "admin1",
@@ -1978,6 +2003,7 @@
       });
 
       els.signOutAccountBtn?.addEventListener("click", async () => {
+        sessionStorage.removeItem(ADMIN_SESSION_KEY);
         if (!isLocalPreviewMode && auth) {
           try {
             await signOut(auth);
